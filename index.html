@@ -10,10 +10,15 @@
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
 
-    <!-- SDKs de Firebase (Versión de compatibilidad para Scripts tradicionales) -->
+    <!-- SDKs de Firebase (Compatibilidad) -->
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+    <!-- Librerías de Exportación -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.6.0/jspdf.plugin.autotable.min.js"></script>
 
     <style>
         .app-view { display: none; }
@@ -24,11 +29,17 @@
 </head>
 <body class="bg-slate-50 font-sans text-slate-800">
 
+    <!-- BANNER DE MODO DEMO / VISTA PREVIA -->
+    <div id="demoBanner" class="hidden bg-amber-500 text-white text-center py-2 px-4 text-xs md:text-sm font-semibold flex items-center justify-center space-x-2 shadow-inner">
+        <i data-lucide="info" class="w-4 h-4"></i>
+        <span>Modo Vista Previa Activo (Almacenamiento Local). Introduce tus credenciales reales de Firebase en el código para conectar con la nube.</span>
+    </div>
+
     <!-- 1. PANTALLA DE LOGIN -->
     <div id="view-login" class="app-view active min-h-screen items-center justify-center p-4 bg-gradient-to-tr from-slate-900 to-indigo-950">
         <div class="bg-white p-8 rounded-2xl shadow-2xl w-full max-w-md">
             <div class="text-center mb-6">
-                <h1 class="text-2xl font-bold text-indigo-950">Registro de Alumnos- H. Fernandez</h1>
+                <h1 class="text-2xl font-bold text-indigo-950">Proyecto H. Fernandez</h1>
                 <p class="text-slate-500 text-sm mt-1">Acceso seguro para docentes</p>
             </div>
             <form id="loginForm" class="space-y-4">
@@ -57,8 +68,8 @@
                     <h1 class="text-xl font-bold leading-tight">H. Fernandez</h1>
                     <p id="userDisplay" class="text-indigo-300 text-xs mt-1 truncate">docente@escuela.com</p>
                 </div>
-                <button onclick="cerrarSesion()" class="md:mt-4 text-xs bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded transition-colors flex items-center space-x-1">
-                    <i data-lucide="log-out" class="w-3 h-3"></i> <span>Salir</span>
+                <button id="btnSalir" onclick="cerrarSesion()" class="md:mt-4 text-xs bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded transition-colors flex items-center space-x-1">
+                    <i data-lucide="log-out" class="w-3 h-3"></i> <span id="textSalir">Salir</span>
                 </button>
             </div>
             <div class="flex-1 p-4 space-y-2 flex flex-row md:flex-col overflow-x-auto md:overflow-x-visible">
@@ -76,14 +87,14 @@
         <!-- Contenido Principal -->
         <main class="flex-1 p-4 md:p-8 overflow-y-auto w-full h-screen">
             
-            <!-- FORMULARIO -->
+            <!-- PESTAÑA: FORMULARIO -->
             <div id="tab-form" class="tab-content active max-w-5xl mx-auto">
                 <div class="flex items-center justify-between mb-8">
                     <div>
                         <h2 id="formTitle" class="text-2xl font-bold text-slate-800">Ficha de Ingreso de Alumno</h2>
-                        <p class="text-slate-500 mt-1">Los datos se guardarán automáticamente en la nube.</p>
+                        <p class="text-slate-500 mt-1">Los datos se guardarán automáticamente en la base de datos.</p>
                     </div>
-                    <div id="success-message" class="hidden bg-green-100 text-green-700 px-4 py-2 rounded-lg flex items-center space-x-2 animate-pulse">
+                    <div id="success-message" class="hidden bg-green-100 text-green-700 px-4 py-2 rounded-lg flex items-center space-x-2">
                         <i data-lucide="check-circle" class="w-5 h-5"></i>
                         <span id="successText">¡Registro guardado con éxito!</span>
                     </div>
@@ -147,6 +158,10 @@
                                     <div><label class="block text-sm text-slate-600 mb-1">Localidad</label><input type="text" id="localidadOrigen" name="localidadOrigen" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg"></div>
                                     <div><label class="block text-sm text-slate-600 mb-1">Provincia</label><input type="text" id="provinciaOrigen" name="provinciaOrigen" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg"></div>
                                     <div><label class="block text-sm text-slate-600 mb-1">País</label><input type="text" id="paisOrigen" name="paisOrigen" value="Argentina" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg"></div>
+                                </div>
+                                <div class="mt-2">
+                                    <label class="block text-sm text-slate-600 mb-1">Dirección Completa (Domicilio del Alumno) *</label>
+                                    <input type="text" id="direccionAlumno" name="direccionAlumno" required class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
                                 </div>
                             </div>
                             <div class="space-y-4">
@@ -216,18 +231,30 @@
             <div id="tab-list" class="tab-content max-w-full">
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6 gap-4">
                     <div>
-                        <h2 class="text-2xl font-bold text-slate-800">Planilla Consolidada (Nube)</h2>
+                        <h2 class="text-2xl font-bold text-slate-800">Planilla Consolidada</h2>
                         <p class="text-slate-500 mt-1">Alumnos en vista actual: <span id="totalRecords">0</span></p>
                     </div>
-                    <!-- FILTRO DE PLANILLAS POR SEPARADO -->
-                    <div class="flex items-center space-x-2 bg-white p-2 rounded-xl shadow-sm border">
-                        <label class="text-xs font-bold text-slate-500 uppercase tracking-wider pl-2">Ver Planilla de:</label>
-                        <select id="filtoPlanilla" onchange="renderizarTabla()" class="p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-medium focus:ring-2 focus:ring-indigo-500 outline-none">
-                            <option value="TODAS">-- Todas las Planillas --</option>
-                            <option value="Maestra de atención temprana">Atención Temprana</option>
-                            <option value="Maestra de sección">Nivel Inicial (Sección)</option>
-                            <option value="Maestra de grado">Nivel Primario (Grado)</option>
-                        </select>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <!-- Botón Descargar Excel -->
+                        <button onclick="exportarExcel()" class="flex items-center space-x-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow transition-all">
+                            <i data-lucide="download" class="w-4 h-4"></i>
+                            <span>Excel (.xlsx)</span>
+                        </button>
+                        <!-- Botón Descargar PDF -->
+                        <button onclick="exportarPDF()" class="flex items-center space-x-2 bg-rose-600 hover:bg-rose-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow transition-all">
+                            <i data-lucide="file-text" class="w-4 h-4"></i>
+                            <span>Informe PDF</span>
+                        </button>
+                        
+                        <div class="flex items-center space-x-2 bg-white p-2 rounded-xl shadow-sm border">
+                            <label class="text-xs font-bold text-slate-500 uppercase tracking-wider pl-2">Ver Planilla de:</label>
+                            <select id="filtoPlanilla" onchange="renderizarTabla()" class="p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-medium focus:ring-2 focus:ring-indigo-500 outline-none">
+                                <option value="TODAS">-- Todas las Planillas --</option>
+                                <option value="Maestra de atención temprana">Atención Temprana</option>
+                                <option value="Maestra de sección">Nivel Inicial (Sección)</option>
+                                <option value="Maestra de grado">Nivel Primario (Grado)</option>
+                            </select>
+                        </div>
                     </div>
                 </div>
 
@@ -241,6 +268,8 @@
                                     <th class="p-4 font-semibold">Documento</th>
                                     <th class="p-4 font-semibold">Edad</th>
                                     <th class="p-4 font-semibold">Lugar Origen</th>
+                                    <th class="p-4 font-semibold">Dirección Alumno</th>
+                                    <th class="p-4 font-semibold">Dirección de Clase</th>
                                     <th class="p-4 font-semibold">Adulto Resp.</th>
                                     <th class="p-4 font-semibold">Grado / Sala</th>
                                     <th class="p-4 font-semibold">Observaciones</th>
@@ -249,7 +278,7 @@
                                 </tr>
                             </thead>
                             <tbody id="tableBody" class="divide-y divide-slate-100">
-                                <tr><td colspan="10" class="p-8 text-center text-slate-400">Cargando datos desde la nube...</td></tr>
+                                <tr><td colspan="12" class="p-8 text-center text-slate-400">Cargando datos...</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -265,7 +294,7 @@
                 <i data-lucide="alert-triangle" class="w-6 h-6"></i>
             </div>
             <h3 class="text-lg font-bold text-slate-900 mb-2">¿Eliminar alumno?</h3>
-            <p class="text-sm text-slate-500 mb-6">Esta acción borrará al alumno permanentemente de la base de datos en la nube para todas las maestras.</p>
+            <p class="text-sm text-slate-500 mb-6">Esta acción borrará al alumno permanentemente de la base de datos.</p>
             <div class="flex space-x-3">
                 <button onclick="cerrarModalBorrar()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium py-2.5 rounded-xl transition-colors">Cancelar</button>
                 <button id="btnConfirmarBorrado" class="flex-1 bg-red-600 hover:bg-red-700 text-white font-medium py-2.5 rounded-xl transition-colors">Eliminar</button>
@@ -274,44 +303,108 @@
     </div>
 
     <script>
-        lucide.createIcons();
-
         // ==========================================
-        //  PASO 4: CONFIGURACIÓN DE TU FIREBASE
+        //  CREDENCIALES DE GOOGLE FIREBASE
         // ==========================================
-        const firebaseConfig = {
+         const firebaseConfig = {
             apiKey: "AIzaSyCSrhd_UXZWIcmK3GlWMPqXGal20bUxuR8",
             authDomain: "proyecto-hospital-fernandez.firebaseapp.com",
             projectId: "proyecto-hospital-fernandez",
             storageBucket: "proyecto-hospital-fernandez.firebasestorage.app",
             messagingSenderId: "671539532537",
             appId: "1:671539532537:web:6eb859b35ad0aa94a1c828"
+
         };
 
-        // Inicializar Firebase
-        firebase.initializeApp(firebaseConfig);
-        const auth = firebase.auth();
-        const db = firebase.firestore();
+        // Identificar de forma segura si Firebase tiene claves configuradas o son los placeholders
+        const isFirebaseConfigured = firebaseConfig.apiKey && 
+                                     !firebaseConfig.apiKey.includes("REEMPLAZAR") && 
+                                     firebaseConfig.apiKey !== "";
 
         let registros = [];
         let idParaBorrar = null;
+        let auth = null;
+        let db = null;
 
-        // Escuchar Estado de Autenticación
-        auth.onAuthStateChanged(user => {
-            if (user) {
-                document.getElementById('view-login').classList.remove('active');
-                document.getElementById('view-app').classList.add('active');
-                document.getElementById('userDisplay').innerText = user.email;
-                escucharBaseDeDatos();
+        // Configuración en base al modo activo (Online vs Local Preview)
+        if (isFirebaseConfigured) {
+            // Modo Online (Producción)
+            firebase.initializeApp(firebaseConfig);
+            auth = firebase.auth();
+            db = firebase.firestore();
+
+            // Escuchar cambios en la autenticación segura
+            auth.onAuthStateChanged(user => {
+                if (user) {
+                    document.getElementById('view-login').classList.remove('active');
+                    document.getElementById('view-app').classList.add('active');
+                    document.getElementById('userDisplay').innerText = user.email;
+                    escucharBaseDeDatos();
+                } else {
+                    document.getElementById('view-app').classList.remove('active');
+                    document.getElementById('view-login').classList.add('active');
+                }
+            });
+        } else {
+            // Modo Vista Previa / Local Demo
+            document.getElementById('demoBanner').classList.remove('hidden');
+            document.getElementById('view-login').classList.remove('active');
+            document.getElementById('view-app').classList.add('active');
+            document.getElementById('userDisplay').innerText = "vista.previa@escuela.com";
+            document.getElementById('textSalir').innerText = "Reiniciar Demo";
+            
+            // Cargar datos semilla
+            registros = JSON.parse(localStorage.getItem('alumnos_demo')) || [
+                {
+                    id: "demo-1",
+                    docenteRol: "Maestra de grado",
+                    apellidoAlumno: "Pérez",
+                    nombreAlumno: "Bruno",
+                    tipoDoc: "DNI",
+                    numDoc: "55234123",
+                    nacionalidad: "Argentino",
+                    fechaNacimiento: "2018-05-12",
+                    edad: "8",
+                    genero: "Masculino",
+                    barrioOrigen: "Caballito",
+                    localidadOrigen: "CABA",
+                    provinciaOrigen: "CABA",
+                    paisOrigen: "Argentina",
+                    direccionAlumno: "Av. Rivadavia 4500, Piso 2A",
+                    direccionClase: "Av. Cerviño 3356",
+                    localidadClase: "CABA",
+                    vinculoResponsable: "Madre",
+                    nombreResponsable: "Liliana Pérez",
+                    telefonoResponsable: "1145236712",
+                    tipoEscuela: "Estatal",
+                    escuelaOrigen: "Escuela N° 12 D.E. 7",
+                    nivel: "Primario",
+                    salaGradoAno: "3° Grado",
+                    turno: "Mañana",
+                    fechaAlta: "2026-03-01",
+                    fechaBaja: "",
+                    destino: "",
+                    observaciones: "Asiste con normalidad. Requiere atención de control."
+                }
+            ];
+            setTimeout(() => renderizarTabla(), 500);
+        }
+
+        // Función de Desconexión / Reset de Demo
+        function cerrarSesion() {
+            if (isFirebaseConfigured) {
+                auth.signOut();
             } else {
-                document.getElementById('view-app').classList.remove('active');
-                document.getElementById('view-login').classList.add('active');
+                localStorage.removeItem('alumnos_demo');
+                location.reload();
             }
-        });
+        }
 
-        // Manejar Login
+        // Manejar Login (Solo producción)
         document.getElementById('loginForm').addEventListener('submit', function(e) {
             e.preventDefault();
+            if (!isFirebaseConfigured) return;
+
             const email = document.getElementById('loginEmail').value;
             const password = document.getElementById('loginPassword').value;
             const errorDiv = document.getElementById('loginError');
@@ -323,11 +416,7 @@
                 });
         });
 
-        function cerrarSesion() {
-            auth.signOut();
-        }
-
-        // Escuchar Cambios en Firestore (Tiempo real y ordenado)
+        // Escuchar cambios en Firestore
         function escucharBaseDeDatos() {
             db.collection("alumnos").orderBy("timestamp", "desc").onSnapshot(snapshot => {
                 registros = [];
@@ -335,10 +424,12 @@
                     registros.push({ id: doc.id, ...doc.data() });
                 });
                 renderizarTabla();
+            }, error => {
+                console.error("Error cargando base de datos:", error);
             });
         }
 
-        // Cambiar de Pestaña
+        // Navegación entre pestañas
         function switchTab(tab) {
             document.getElementById('tab-form').classList.remove('active');
             document.getElementById('tab-list').classList.remove('active');
@@ -355,17 +446,16 @@
             }
         }
 
-        // Renderizar la Tabla con Filtros por separado
+        // Renderizar Tabla con Datos y Acciones
         function renderizarTabla() {
             const tbody = document.getElementById('tableBody');
             const filtro = document.getElementById('filtoPlanilla').value;
             
-            // Filtrar los alumnos según la planilla correspondiente
             const datosFiltrados = registros.filter(r => filtro === 'TODAS' || r.docenteRol === filtro);
             document.getElementById('totalRecords').innerText = datosFiltrados.length;
 
             if (datosFiltrados.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="10" class="p-8 text-center text-slate-400">No hay alumnos registrados en esta planilla.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="12" class="p-8 text-center text-slate-400">No hay alumnos registrados en esta planilla.</td></tr>`;
                 return;
             }
 
@@ -378,7 +468,9 @@
                     <td class="p-4 font-medium text-slate-800">${r.apellidoAlumno}, ${r.nombreAlumno}</td>
                     <td class="p-4">${r.tipoDoc} ${r.numDoc || ''}</td>
                     <td class="p-4">${r.edad || '-'}</td>
-                    <td class="p-4">${r.barrioOrigen || '-'}</td>
+                    <td class="p-4">${r.barrioOrigen || '-'} ${r.localidadOrigen ? '('+r.localidadOrigen+')' : ''}</td>
+                    <td class="p-4 font-medium text-indigo-900">${r.direccionAlumno || '-'}</td>
+                    <td class="p-4">${r.direccionClase || '-'}</td>
                     <td class="p-4">${r.vinculoResponsable || ''} ${r.telefonoResponsable ? '('+r.telefonoResponsable+')' : ''}</td>
                     <td class="p-4">${r.nivel || ''} ${r.salaGradoAno || ''}</td>
                     <td class="p-4 text-red-600 max-w-xs truncate" title="${r.observaciones || ''}">${r.observaciones || '-'}</td>
@@ -390,28 +482,46 @@
                 `;
                 tbody.appendChild(tr);
             });
+            lucide.createIcons();
         }
 
-        // Manejar Carga y Modificación de Datos
+        // Enviar Formulario (Creación y Edición)
         document.getElementById('registroForm').addEventListener('submit', function(e) {
             e.preventDefault();
             
             const editId = document.getElementById('editId').value;
             const formData = new FormData(this);
-            const alumnoData = { timestamp: firebase.firestore.FieldValue.serverTimestamp() };
+            const alumnoData = {};
             
             formData.forEach((value, key) => {
                 if(key !== 'editId') alumnoData[key] = value;
             });
 
-            if (editId) {
-                // Modo Edición / Actualizar en la nube
-                db.collection("alumnos").doc(editId).update(alumnoData)
-                    .then(() => mostrarExito("¡Registro actualizado con éxito!"));
+            if (isFirebaseConfigured) {
+                // Modo Firebase Online
+                alumnoData.timestamp = firebase.firestore.FieldValue.serverTimestamp();
+                if (editId) {
+                    db.collection("alumnos").doc(editId).update(alumnoData)
+                        .then(() => mostrarExito("¡Registro actualizado con éxito!"));
+                } else {
+                    db.collection("alumnos").add(alumnoData)
+                        .then(() => mostrarExito("¡Registro guardado con éxito!"));
+                }
             } else {
-                // Modo Nuevo Ingreso / Crear en la nube
-                db.collection("alumnos").add(alumnoData)
-                    .then(() => mostrarExito("¡Registro guardado con éxito!"));
+                // Modo Local Storage
+                if (editId) {
+                    const idx = registros.findIndex(r => r.id === editId);
+                    if (idx !== -1) {
+                        registros[idx] = { id: editId, ...alumnoData };
+                    }
+                    mostrarExito("¡Registro actualizado con éxito (Demo)!");
+                } else {
+                    const nuevo = { id: "local-" + Date.now(), ...alumnoData };
+                    registros.unshift(nuevo);
+                    mostrarExito("¡Registro guardado con éxito (Demo)!");
+                }
+                localStorage.setItem('alumnos_demo', JSON.stringify(registros));
+                renderizarTabla();
             }
         });
 
@@ -421,15 +531,15 @@
             successMsg.classList.remove('hidden');
             
             document.getElementById('registroForm').reset();
-            cancelarEdicion(); // Resetea botones si estaba editando
+            cancelarEdicion();
             
             setTimeout(() => {
                 successMsg.classList.add('hidden');
                 switchTab('list');
-            }, 2000);
+            }, 1500);
         }
 
-        // Pasar datos de la tabla al Formulario para Editar
+        // Cargar datos al formulario para editar
         function prepararEdicion(id) {
             const alumno = registros.find(r => r.id === id);
             if (!alumno) return;
@@ -439,7 +549,6 @@
             document.getElementById('btnGuardarText').innerText = "Actualizar Registro";
             document.getElementById('btnCancelarEdicion').classList.remove('hidden');
 
-            // Rellenar campos
             Object.keys(alumno).forEach(key => {
                 const input = document.getElementById(key);
                 if (input) input.value = alumno[key];
@@ -456,25 +565,125 @@
             document.getElementById('registroForm').reset();
         }
 
-        // Modales de Borrado Seguro en Cloud
+        // Ventana Modal de Eliminación Segura
         function abrirModalBorrar(id) {
             idParaBorrar = id;
-            document.getElementById('deleteModal').style.display = 'flex';
+            document.getElementById('deleteModal').classList.remove('hidden');
+            document.getElementById('deleteModal').classList.add('flex');
         }
 
         function cerrarModalBorrar() {
             idParaBorrar = null;
-            document.getElementById('deleteModal').style.display = 'none';
+            document.getElementById('deleteModal').classList.add('hidden');
+            document.getElementById('deleteModal').classList.remove('flex');
         }
 
         document.getElementById('btnConfirmarBorrado').addEventListener('click', function() {
-            if (idParaBorrar) {
+            if (!idParaBorrar) return;
+
+            if (isFirebaseConfigured) {
                 db.collection("alumnos").doc(idParaBorrar).delete()
                     .then(() => {
                         cerrarModalBorrar();
                     });
+            } else {
+                registros = registros.filter(r => r.id !== idParaBorrar);
+                localStorage.setItem('alumnos_demo', JSON.stringify(registros));
+                renderizarTabla();
+                cerrarModalBorrar();
             }
         });
+
+        // ==========================================
+        //  EXPORTACIÓN EXCEL (.xlsx)
+        // ==========================================
+        function exportarExcel() {
+            const filtro = document.getElementById('filtoPlanilla').value;
+            const datosFiltrados = registros.filter(r => filtro === 'TODAS' || r.docenteRol === filtro);
+            
+            if (datosFiltrados.length === 0) return;
+            
+            const dataToExport = datosFiltrados.map(r => ({
+                "Planilla": r.docenteRol ? r.docenteRol.replace('Maestra de ', '') : '',
+                "Apellido": r.apellidoAlumno || '',
+                "Nombre": r.nombreAlumno || '',
+                "Tipo Doc": r.tipoDoc || '',
+                "Nro Doc": r.numDoc || '',
+                "Nacionalidad": r.nacionalidad || '',
+                "Fecha Nacimiento": r.fechaNacimiento || '',
+                "Edad": r.edad || '',
+                "Barrio Origen": r.barrioOrigen || '',
+                "Localidad Origen": r.localidadOrigen || '',
+                "Provincia Origen": r.provinciaOrigen || '',
+                "País Origen": r.paisOrigen || '',
+                "Domicilio Alumno": r.direccionAlumno || '',
+                "Dirección Clase": r.direccionClase || '',
+                "Localidad Clase": r.localidadClase || '',
+                "Vínculo Responsable": r.vinculoResponsable || '',
+                "Nombre Responsable": r.nombreResponsable || '',
+                "Teléfono Responsable": r.telefonoResponsable || '',
+                "Tipo Escuela": r.tipoEscuela || '',
+                "Escuela Origen": r.escuelaOrigen || '',
+                "Nivel": r.nivel || '',
+                "Sala/Grado": r.salaGradoAno || '',
+                "Turno": r.turno || '',
+                "Fecha Alta": r.fechaAlta || '',
+                "Fecha Baja": r.fechaBaja || '',
+                "Destino": r.destino || '',
+                "Observaciones": r.observaciones || ''
+            }));
+            
+            const worksheet = XLSX.utils.json_to_sheet(dataToExport);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "Alumnos");
+            
+            worksheet['!cols'] = Object.keys(dataToExport[0]).map(() => ({ wch: 16 }));
+
+            XLSX.writeFile(workbook, `planilla_alumnos_${filtro.replace(/\s+/g, '_')}.xlsx`);
+        }
+
+        // ==========================================
+        //  EXPORTACIÓN INFORME PDF (AutoTable)
+        // ==========================================
+        function exportarPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ orientation: 'landscape' });
+            
+            const filtro = document.getElementById('filtoPlanilla').value;
+            const datosFiltrados = registros.filter(r => filtro === 'TODAS' || r.docenteRol === filtro);
+            
+            if (datosFiltrados.length === 0) return;
+
+            doc.setFontSize(16);
+            doc.text(`Registro de Alumnos - Hospital Fernandez`, 14, 15);
+            doc.setFontSize(10);
+            doc.text(`Filtro: ${filtro} | Fecha: ${new Date().toLocaleDateString()}`, 14, 21);
+
+            const headers = [["Planilla", "Alumno/a", "Documento", "Edad", "Origen", "Domicilio Alumno", "Dirección Clase", "Adulto Resp.", "Grado/Sala", "Observaciones"]];
+            const data = datosFiltrados.map(r => [
+                r.docenteRol ? r.docenteRol.replace('Maestra de ', '') : '',
+                `${r.apellidoAlumno}, ${r.nombreAlumno}`,
+                `${r.tipoDoc} ${r.numDoc || ''}`,
+                r.edad || '',
+                `${r.barrioOrigen || ''} ${r.localidadOrigen ? '('+r.localidadOrigen+')' : ''}`,
+                r.direccionAlumno || '',
+                r.direccionClase || '',
+                `${r.vinculoResponsable || ''} ${r.telefonoResponsable ? '('+r.telefonoResponsable+')' : ''}`,
+                `${r.nivel || ''} ${r.salaGradoAno || ''}`,
+                r.observaciones || ''
+            ]);
+
+            doc.autoTable({
+                head: headers,
+                body: data,
+                startY: 26,
+                theme: 'striped',
+                styles: { fontSize: 7, cellPadding: 1.5 },
+                headStyles: { fillColor: [67, 56, 202] }
+            });
+
+            doc.save(`planilla_alumnos_${filtro.replace(/\s+/g, '_')}.pdf`);
+        }
     </script>
 </body>
 </html>
